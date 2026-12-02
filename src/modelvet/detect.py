@@ -1,0 +1,94 @@
+"""Detect the real format from content and dispatch to the right analyzer."""
+
+from __future__ import annotations
+
+import os
+import struct
+from pathlib import Path
+
+from .core import ModelParseError, Result, Severity
+from .formats import ggml, gguf, onnx, safetensors, torchzip
+from .formats.other import analyze as analyze_other
+from .formats.other import by_magic
+from .formats.pickle_scan import scan_bytes
+
+__all__ = ["analyze_file", "sniff"]
+
+PICKLE_PROTOCOLS = (b"\x80\x02", b"\x80\x03", b"\x80\x04", b"\x80\x05")
+
+
+def sniff(path: Path) -> str:
+    """Cheap identification from the leading bytes."""
+    size = os.path.getsize(path)
+    with open(path, "rb") as f:
+        head = f.read(16)
+    if head[:4] == b"GGUF":
+        return "gguf"
+    if head[:4] in ggml.MAGICS:
+        return "ggml"
+    if len(head) >= 8:
+        n = struct.unpack("<Q", head[:8])[0]
+        # A plausible header length is enough to attempt safetensors; the
+        # analyzer validates the JSON. This also catches corrupted files.
+        if 2 < n < safetensors.MAX_HEADER and n + 8 <= size:
+            return "safetensors"
+    if head[:4] == b"PK\x03\x04":
+        return "zip"
+    if head[:2] in PICKLE_PROTOCOLS:
+        return "pickle"
+    magic = by_magic(head)
+    if magic:
+        return magic
+    return ""
+
+
+def analyze_file(path: Path) -> Result:
+    """Analyse one file. Never executes or imports anything from it."""
+    path = Path(path)
+    size = os.path.getsize(path)
+    kind = sniff(path)
+
+    if kind == "gguf":
+        return gguf.analyze(path, size)
+    if kind == "ggml":
+        return ggml.analyze(path, size)
+    if kind == "safetensors":
+        try:
+            return safetensors.analyze(path, size)
+        except ModelParseError as exc:
+            r = Result(path, size, "safetensors?")
+            r.add("INVALID_FORMAT", Severity.HIGH, str(exc))
+            return r
+    if kind == "zip":
+        return torchzip.analyze(path, size)
+    if kind == "pickle":
+        return _analyze_pickle(path, size)
+    if kind:
+        return analyze_other(path, size, kind)
+
+    ext = path.suffix.lower()
+    if ext == ".onnx":
+        try:
+            return onnx.analyze(path, size)
+        except ModelParseError as exc:
+            r = Result(path, size, "onnx?")
+            r.add("INVALID_FORMAT", Severity.MEDIUM, str(exc))
+            return r
+    if ext in (".mlmodel", ".mlpackage"):
+        return Result(path, size, "coreml")
+    return analyze_other(path, size, "unknown")
+
+
+def _analyze_pickle(path: Path, size: int) -> Result:
+    r = Result(path, size, "pickle")
+    with open(path, "rb") as f:
+        data = f.read(min(size, 200 * 1024 * 1024))
+    scan = scan_bytes(data)
+    if scan.dangerous:
+        r.meta["globals"] = scan.dangerous[:10]
+        r.add("PICKLE_RCE", Severity.HIGH, "pickle calls %s when loaded" % ", ".join(scan.dangerous[:4]))
+    elif scan.error:
+        r.add("PICKLE_UNREADABLE", Severity.MEDIUM, scan.error)
+    if scan.globals:
+        r.meta["globals"] = sorted(set(scan.globals))[:20]
+    return r
