@@ -1,0 +1,191 @@
+# modelvet
+
+[![ci](https://github.com/rafaelrpd/modelvet/actions/workflows/ci.yml/badge.svg)](https://github.com/rafaelrpd/modelvet/actions/workflows/ci.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![python](https://img.shields.io/badge/python-3.9%2B-blue.svg)](pyproject.toml)
+
+**Vet AI model files before you load them.**
+
+`modelvet` reads the bytes, not the filename. It answers three questions:
+
+1. **Is this really the format it claims to be?** (safetensors, GGUF, ggml, ONNX, PyTorch zip, pickle)
+2. **Is there anything appended after the model data?** — executables, scripts, padding
+3. **Does loading it execute code?** — dangerous pickle globals, hidden instructions in a GGUF chat template
+
+```console
+$ modelvet audit ./models
+FORMAT                              SIZE  FILE
+----------------------------------------------------------------------------
+safetensors                       16.1GB  models/flux1-dev-fp8.safetensors
+GGUF                             707.7MB  models/nemotron-3.5-Q8_0.gguf
+ggml-legacy                      574.0MB  models/ggml-large-v3-turbo-q5_0.bin
+
+3 file(s), 3 model(s), 17.4 GiB total
+
+=== FINDINGS (0) ===
+none.
+```
+
+## Why
+
+Loaders trust the header. `llama.cpp` and Ollama stop reading at the last tensor,
+so anything after it is invisible to them but still shipped in the file. In 2026
+that was used in the wild: a GGUF carrying a ~11 MB Windows executable after the
+last tensor, plus a `tokenizer.chat_template` that prompt-injects the agent into
+unpacking and running it.
+
+The same class of problem exists elsewhere:
+
+| Format | How it hurts |
+|---|---|
+| `.pt` / `.pth` / `.ckpt` / `.pkl` | `torch.load` executes the pickle → arbitrary code |
+| `.bin` (raw) | ambiguous container, often a pickle in disguise |
+| any model | bytes appended after the data, ignored by the loader |
+| GGUF | `chat_template` ships with the model and reaches the chat loop |
+| ONNX | protobuf with no internal length check |
+
+`modelvet` checks all of these **without executing or importing anything**.
+
+## Install
+
+Python 3.9+. No runtime dependencies.
+
+```bash
+# from the GitHub release (works today)
+pip install https://github.com/rafaelrpd/modelvet/releases/download/v0.1.0/modelvet-0.1.0-py3-none-any.whl
+
+# from a checkout
+pip install -e .
+
+# once it is on PyPI
+pip install modelvet
+```
+
+## Quick start
+
+```bash
+# audit everything on the machine
+modelvet audit
+
+# audit one directory or one file
+modelvet audit ./models
+modelvet audit ./models/flux1-dev-fp8.safetensors
+
+# only the current folder, ignore small files
+modelvet audit --cwd --min-size 10M
+
+# machine-readable
+modelvet audit ./models --format json
+modelvet audit ./models --format sarif -o modelvet.sarif
+
+# reputation of a Hugging Face repo, before downloading
+modelvet trust Qwen/Qwen3-ASR-0.6B
+
+# after downloading: does the SHA-256 match what HF publishes?
+modelvet trust Qwen/Qwen3-ASR-1.7B --local ./model-00001-of-00002.safetensors
+
+# quick hash
+modelvet hash ./model.safetensors
+```
+
+## Commands
+
+### `modelvet audit [paths...]`
+
+| Flag | Meaning |
+|---|---|
+| `--cwd` | scan the current directory instead of all volumes |
+| `--min-size SIZE` | ignore files smaller than `SIZE` (`100K`, `10M`, `1G`); default `100K` |
+| `--exclude DIR` | skip a directory (repeatable) |
+| `--follow-links` | follow symlinks (off by default) |
+| `--format text\|json\|sarif` | output format |
+| `-o FILE` | write the report to a file |
+| `--no-table` | print only findings |
+| `-q` | no progress output |
+
+Exit codes:
+
+| code | meaning |
+|---|---|
+| `0` | nothing above LOW |
+| `1` | at least one MEDIUM finding |
+| `2` | at least one HIGH finding |
+
+### `modelvet trust <author/repo> [--local FILE]`
+
+Prints publisher tier, account/repo age, downloads, followers, licence, and
+splits weight files into safe (`.safetensors`, `.gguf`, `.onnx`) and unsafe
+(`.pt`, `.pth`, `.ckpt`, `.pkl`, `.bin`).
+
+Score → verdict:
+
+| score | verdict | exit |
+|---|---|---|
+| `0` | OK | 0 |
+| `1–2` | CAUTION | 1 |
+| `3–4` | HIGH CAUTION | 1 |
+| `>=5` | AVOID | 2 |
+
+Signals: account younger than 30 days (+3), repo younger than 7 days (+2),
+fewer than 100 downloads (+2), unsafe weight formats (+2), no history (+2).
+
+`--local` compares the file's SHA-256 against the `lfs.oid` published by
+Hugging Face. A mismatch exits `2`.
+
+Gated repositories need `HF_TOKEN` after you accept the licence on the site.
+
+## What each check proves
+
+| Format | Verification |
+|---|---|
+| safetensors | header JSON parsed; every `data_offsets` in bounds; `8 + header + max(offset) == filesize` |
+| GGUF | full KV + tensor table; `data_start + offset + size` for every tensor; end compared to file size; `tokenizer.chat_template` scanned |
+| ggml legacy | hyper-parameters, mel filters, vocabulary, then every tensor walked until EOF |
+| PyTorch zip | `data.pkl` disassembled (no unpickling); zip trailer checked; prepended/trailing bytes |
+| pickle | `pickletools` disassembly, `GLOBAL`/`STACK_GLOBAL` + `REDUCE`/`BUILD`/`NEWOBJ` |
+| ONNX | protobuf field walk; the message must end exactly at EOF |
+| any | real PE (`MZ` + `e_lfanew` → `PE\0\0`) and ELF headers after the data |
+
+Codes reported: `TRAILING_DATA`, `EMBEDDED_PE`, `EMBEDDED_ELF`,
+`SUSPICIOUS_CHAT_TEMPLATE`, `PICKLE_RCE`, `TRUNCATED`, `TENSOR_OFFSET_OOB`,
+`INVALID_FORMAT`, `ZIP_PREPENDED_DATA`, `SUSPICIOUS_METADATA`, and more.
+
+## What it does not do
+
+- **It does not tell you the model is good.** Clean bytes ≠ good weights.
+- **It does not scan every format deeply.** HDF5, TFLite and NumPy get a
+  recognition + tail scan only.
+- **It is not an antivirus.** It looks for specific, structural evidence.
+- **It does not execute anything.** No unpickling, no imports from the file.
+
+## Use in CI
+
+```yaml
+- run: pip install modelvet
+- run: modelvet audit ./models --min-size 1M --format sarif -o modelvet.sarif
+- uses: github/codeql-action/upload-sarif@v3
+  with:
+    sarif_file: modelvet.sarif
+```
+
+Any HIGH finding fails the job (`exit 2`).
+
+## Adding a format
+
+1. Create `src/modelvet/formats/yourformat.py` exposing `analyze(path, size) -> Result`.
+2. Add findings with a stable code and a `Severity`.
+3. Return meaningful `result.meta` (tensor count, end offset, trailing bytes).
+4. Register the magic bytes in `src/modelvet/detect.py`.
+5. Add a builder in `tests/samples.py` and at least one attack test.
+
+The rule for every analyzer: **compute where the data ends and compare with the
+file size**. If a format cannot do that, say so with a LOW `NOT_VERIFIED`
+finding instead of pretending.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY.md).
+
+## License
+
+MIT.
