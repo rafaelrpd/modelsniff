@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.safetensors binary
+*.gguf binary
+*.bin binary
+*.onnx binary
