@@ -7,7 +7,6 @@ of every random ``.bin`` on the machine.
 
 from __future__ import annotations
 
-import struct
 from pathlib import Path
 
 from ..core import Result, Severity
@@ -48,20 +47,3 @@ def analyze(path: Path, size: int, name: str = "unknown") -> Result:
             r.add(code, Severity.HIGH, "embedded %s executable at offset %d" % (label, hits[0]))
             break
     return r
-
-
-def is_zip_entry_like(head: bytes) -> bool:
-    return head[:4] == b"PK\x03\x04"
-
-
-def zip_eocd_offset(path: Path, size: int) -> int:
-    """Offset of the end-of-central-directory signature, or -1."""
-    with open(path, "rb") as f:
-        f.seek(max(0, size - 66_000))
-        tail = f.read()
-    pos = tail.rfind(b"PK\x05\x06")
-    return -1 if pos < 0 else max(0, size - 66_000) + pos
-
-
-def read_u32(data: bytes, offset: int) -> int:
-    return struct.unpack("<I", data[offset : offset + 4])[0]
