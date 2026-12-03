@@ -2,7 +2,7 @@
 
 ## Scope
 
-`modelvet` reads and parses untrusted files. A vulnerability here is anything
+`modelsniff` reads and parses untrusted files. A vulnerability here is anything
 that makes the tool **execute, import, or leak** data from a file it is
 inspecting, or that makes it silently accept a malicious file.
 
@@ -42,7 +42,7 @@ These are invariants; a PR that breaks one is rejected:
 1. `pickle` files are disassembled with `pickletools`, never unpickled.
 2. Nothing from a scanned file is imported, evaluated, or executed.
 3. Analyzers open files read-only.
-4. `modelvet` makes network calls only from `modelvet trust`, only to
+4. `modelsniff` makes network calls only from `modelsniff trust`, only to
    `huggingface.co`.
 5. A parser failure is reported as a finding, never swallowed into a clean result.
 

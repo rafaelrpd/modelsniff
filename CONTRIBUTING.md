@@ -29,8 +29,8 @@ ruff check src tests
 ## Adding a detector
 
 ```
-src/modelvet/formats/<format>.py   -> analyze(path, size) -> Result
-src/modelvet/detect.py             -> dispatch on magic bytes
+src/modelsniff/formats/<format>.py   -> analyze(path, size) -> Result
+src/modelsniff/detect.py             -> dispatch on magic bytes
 tests/samples.py                   -> builder for clean + malicious samples
 tests/test_<format>.py             -> at least one attack case
 ```
@@ -46,7 +46,7 @@ pytest -q                 # full suite, no network
 pytest -q -k safetensors  # one area
 ```
 
-Network tests are not part of the suite: `modelvet trust` is tested against
+Network tests are not part of the suite: `modelsniff trust` is tested against
 mocked API responses. If you add a live test, mark it `@pytest.mark.network` and
 keep it opt-in.
 

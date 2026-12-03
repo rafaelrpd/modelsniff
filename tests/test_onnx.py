@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from samples import pe_stub
 
-from modelvet.core import Severity
-from modelvet.detect import analyze_file
+from modelsniff.core import Severity
+from modelsniff.detect import analyze_file
 
 
 def _write(tmp_path, name: str, payload: bytes):

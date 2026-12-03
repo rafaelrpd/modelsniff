@@ -5,7 +5,7 @@ import json
 
 from samples import make_gguf, make_safetensors, pe_stub
 
-from modelvet.cli import main, parse_size
+from modelsniff.cli import main, parse_size
 
 CLEAN_META = {"general.architecture": "llama"}
 CLEAN_TENSOR = [("w", [4], 0)]
@@ -52,10 +52,10 @@ def test_audit_sarif_shape(tmpfile, capsys):
 
 def test_hash_matches_hashlib(tmpfile, capsys):
     path = tmpfile("x.bin")
-    path.write_bytes(b"modelvet")
+    path.write_bytes(b"sample-bytes")
     code = main(["hash", str(path)])
     assert code == 0
-    assert capsys.readouterr().out.strip() == hashlib.sha256(b"modelvet").hexdigest()
+    assert capsys.readouterr().out.strip() == hashlib.sha256(b"sample-bytes").hexdigest()
 
 
 def test_gguf_trailing_is_reported_by_cli(tmpfile, capsys):

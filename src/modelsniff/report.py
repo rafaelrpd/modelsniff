@@ -121,8 +121,8 @@ def to_sarif(results: Sequence[Result]) -> str:
             {
                 "tool": {
                     "driver": {
-                        "name": "modelvet",
-                        "informationUri": "https://github.com/rafaelrpd/modelvet",
+                        "name": "modelsniff",
+                        "informationUri": "https://github.com/rafaelrpd/modelsniff",
                         "rules": list(rules.values()),
                     }
                 },

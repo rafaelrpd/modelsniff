@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from samples import pe_stub
 
-from modelvet.pe import find_elf, find_pe
+from modelsniff.pe import find_elf, find_pe
 
 
 def test_pe_stub_is_found(tmpfile):

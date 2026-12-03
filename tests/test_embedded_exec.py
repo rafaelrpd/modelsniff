@@ -5,10 +5,10 @@ import struct
 
 from samples import pe_stub
 
-from modelvet.cli import main, parse_size
-from modelvet.core import Severity
-from modelvet.detect import analyze_file
-from modelvet.formats import other
+from modelsniff.cli import main, parse_size
+from modelsniff.core import Severity
+from modelsniff.detect import analyze_file
+from modelsniff.formats import other
 
 MIB = 1024 * 1024
 BLOCK = bytes(range(256)) * 256  # 64 KiB, contains no signature by itself

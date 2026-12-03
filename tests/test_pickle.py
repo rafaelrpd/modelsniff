@@ -5,9 +5,9 @@ import pickle
 import pytest
 from samples import pickle_clean, pickle_rce
 
-from modelvet.core import Severity
-from modelvet.detect import analyze_file
-from modelvet.formats import pickle_scan
+from modelsniff.core import Severity
+from modelsniff.detect import analyze_file
+from modelsniff.formats import pickle_scan
 
 # The callables the audit harness requires to be HIGH.
 CALLABLES = [

@@ -1,19 +1,19 @@
-# modelvet
+# modelsniff
 
-[![ci](https://github.com/rafaelrpd/modelvet/actions/workflows/ci.yml/badge.svg)](https://github.com/rafaelrpd/modelvet/actions/workflows/ci.yml)
+[![ci](https://github.com/rafaelrpd/modelsniff/actions/workflows/ci.yml/badge.svg)](https://github.com/rafaelrpd/modelsniff/actions/workflows/ci.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![python](https://img.shields.io/badge/python-3.9%2B-blue.svg)](pyproject.toml)
 
-**Vet AI model files before you load them.**
+**Sniff AI model files before you load them.**
 
-`modelvet` reads the bytes, not the filename. It answers three questions:
+`modelsniff` reads the bytes, not the filename. It answers three questions:
 
 1. **Is this really the format it claims to be?** (safetensors, GGUF, ggml, ONNX, PyTorch zip, pickle)
 2. **Is there anything appended after the model data?** — executables, scripts, padding
 3. **Does loading it execute code?** — dangerous pickle globals, hidden instructions in a GGUF chat template
 
 ```console
-$ modelvet audit ./models
+$ modelsniff audit ./models
 FORMAT                              SIZE  FILE
 ----------------------------------------------------------------------------
 safetensors                       16.1GB  models/flux1-dev-fp8.safetensors
@@ -44,53 +44,52 @@ The same class of problem exists elsewhere:
 | GGUF | `chat_template` ships with the model and reaches the chat loop |
 | ONNX | protobuf with no internal length check |
 
-`modelvet` checks all of these **without executing or importing anything**.
+`modelsniff` checks all of these **without executing or importing anything**.
 
 ## Install
 
 Python 3.9+. No runtime dependencies.
 
 ```bash
-# from the GitHub release (works today)
-pip install https://github.com/rafaelrpd/modelvet/releases/download/v0.1.0/modelvet-0.1.0-py3-none-any.whl
+# from GitHub (primary method until the PyPI release)
+pip install git+https://github.com/rafaelrpd/modelsniff.git
 
 # from a checkout
 pip install -e .
-
-# once it is on PyPI
-pip install modelvet
 ```
+
+A PyPI release under the name `modelsniff` is coming.
 
 ## Quick start
 
 ```bash
 # audit everything on the machine
-modelvet audit
+modelsniff audit
 
 # audit one directory or one file
-modelvet audit ./models
-modelvet audit ./models/flux1-dev-fp8.safetensors
+modelsniff audit ./models
+modelsniff audit ./models/flux1-dev-fp8.safetensors
 
 # only the current folder, ignore small files
-modelvet audit --cwd --min-size 10M
+modelsniff audit --cwd --min-size 10M
 
 # machine-readable
-modelvet audit ./models --format json
-modelvet audit ./models --format sarif -o modelvet.sarif
+modelsniff audit ./models --format json
+modelsniff audit ./models --format sarif -o modelsniff.sarif
 
 # reputation of a Hugging Face repo, before downloading
-modelvet trust Qwen/Qwen3-ASR-0.6B
+modelsniff trust Qwen/Qwen3-ASR-0.6B
 
 # after downloading: does the SHA-256 match what HF publishes?
-modelvet trust Qwen/Qwen3-ASR-1.7B --local ./model-00001-of-00002.safetensors
+modelsniff trust Qwen/Qwen3-ASR-1.7B --local ./model-00001-of-00002.safetensors
 
 # quick hash
-modelvet hash ./model.safetensors
+modelsniff hash ./model.safetensors
 ```
 
 ## Commands
 
-### `modelvet audit [paths...]`
+### `modelsniff audit [paths...]`
 
 | Flag | Meaning |
 |---|---|
@@ -118,7 +117,7 @@ An **explicitly named file** is always analysed, whatever its extension or
 sniff (GGUF, ggml, pickle protocol header, HDF5, or a zip that contains a pickle
 index).
 
-### `modelvet trust <author/repo> [--local FILE]`
+### `modelsniff trust <author/repo> [--local FILE]`
 
 Prints publisher tier, account/repo age, downloads, followers, licence, and
 splits weight files into safe (`.safetensors`, `.gguf`, `.onnx`) and unsafe
@@ -194,21 +193,21 @@ and more.
 ## Use in CI
 
 ```yaml
-- run: pip install modelvet
-- run: modelvet audit ./models --min-size 1M --format sarif -o modelvet.sarif
+- run: pip install modelsniff
+- run: modelsniff audit ./models --min-size 1M --format sarif -o modelsniff.sarif
 - uses: github/codeql-action/upload-sarif@v3
   with:
-    sarif_file: modelvet.sarif
+    sarif_file: modelsniff.sarif
 ```
 
 Any HIGH finding fails the job (`exit 2`).
 
 ## Adding a format
 
-1. Create `src/modelvet/formats/yourformat.py` exposing `analyze(path, size) -> Result`.
+1. Create `src/modelsniff/formats/yourformat.py` exposing `analyze(path, size) -> Result`.
 2. Add findings with a stable code and a `Severity`.
 3. Return meaningful `result.meta` (tensor count, end offset, trailing bytes).
-4. Register the magic bytes in `src/modelvet/detect.py`.
+4. Register the magic bytes in `src/modelsniff/detect.py`.
 5. Add a builder in `tests/samples.py` and at least one attack test.
 
 The rule for every analyzer: **compute where the data ends and compare with the

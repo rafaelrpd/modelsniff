@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from modelvet.cli import main
-from modelvet.core import Severity
-from modelvet.detect import analyze_file
+from modelsniff.cli import main
+from modelsniff.core import Severity
+from modelsniff.detect import analyze_file
 
 FIXTURES = Path(__file__).resolve().parent / "data" / "real_pickles"
 FILES = sorted(path.name for path in FIXTURES.iterdir() if path.is_file())

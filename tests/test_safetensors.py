@@ -4,8 +4,8 @@ import struct
 
 from samples import make_safetensors, pe_stub
 
-from modelvet.core import Severity
-from modelvet.detect import analyze_file
+from modelsniff.core import Severity
+from modelsniff.detect import analyze_file
 
 
 def test_clean_safetensors_has_no_findings(tmpfile):

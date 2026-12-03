@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import pytest
 
-from modelvet.cli import main
-from modelvet.core import Severity
-from modelvet.detect import analyze_file
+from modelsniff.cli import main
+from modelsniff.core import Severity
+from modelsniff.detect import analyze_file
 
 
 def _call(module: str, name: str, argument: str = "id") -> bytes:

@@ -11,9 +11,9 @@ from samples import (
     set_first_entry_flags,
 )
 
-from modelvet.core import Severity
-from modelvet.detect import analyze_file
-from modelvet.formats import torchzip
+from modelsniff.core import Severity
+from modelsniff.detect import analyze_file
+from modelsniff.formats import torchzip
 
 
 class Evil:
