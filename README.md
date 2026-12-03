@@ -132,13 +132,35 @@ Score → verdict:
 | `3–4` | HIGH CAUTION | 1 |
 | `>=5` | AVOID | 2 |
 
-Signals: account younger than 30 days (+3), repo younger than 7 days (+2),
-fewer than 100 downloads (+2), unsafe weight formats (+2), no history (+2).
+Signals for **unknown publishers** (in neither allowlist):
+
+| signal | points |
+|---|---|
+| account younger than 30 days | +3 |
+| account younger than 180 days | +2 |
+| fewer than 50 followers **and** fewer than 5 models | +2 |
+
+Signals for **every publisher**:
+
+| signal | points |
+|---|---|
+| repository younger than 7 days | +2 |
+| repository younger than 30 days | +1 |
+| fewer than 100 downloads | +2 |
+| fewer than 1000 downloads | +1 |
+| unsafe weight files present (`.pt`, `.pth`, `.ckpt`, `.pkl`, `.bin`, `.h5`) | +2 |
+| weights exist but none in safetensors/gguf/onnx | +1 |
+
+Age signals are mutually exclusive (the stricter one applies), and so are the
+download signals. A publisher on the official allowlist is capped at `CAUTION`
+unless it ships unsafe weight files. A `known-community` repacker skips the
+account signals and gets everything else.
 
 `--local` compares the file's SHA-256 against the `lfs.oid` published by
 Hugging Face. A mismatch exits `2`.
 
-Gated repositories need `HF_TOKEN` after you accept the licence on the site.
+Gated or private repositories return 401/403 and need `HF_TOKEN` after you
+accept the licence on the site. A 404 means the repository does not exist.
 
 ## What each check proves
 
@@ -147,14 +169,16 @@ Gated repositories need `HF_TOKEN` after you accept the licence on the site.
 | safetensors | header JSON parsed; every `data_offsets` in bounds; `8 + header + max(offset) == filesize` |
 | GGUF | full KV + tensor table; `data_start + offset + size` for every tensor; end compared to file size; `tokenizer.chat_template` scanned |
 | ggml legacy | hyper-parameters, mel filters, vocabulary, then every tensor walked until EOF |
-| PyTorch zip | `data.pkl` disassembled (no unpickling); zip trailer checked; prepended/trailing bytes |
-| pickle | `pickletools` disassembly, `GLOBAL`/`STACK_GLOBAL` + `REDUCE`/`BUILD`/`NEWOBJ` |
+| PyTorch zip | every pickle entry scanned (by name **and** first-bytes sniff, not just `data.pkl`); per-entry encryption/compression errors become findings; byte and entry budgets; zip trailer checked |
+| pickle | `pickletools` disassembly + stack/memo emulation of `GLOBAL`/`STACK_GLOBAL`; every executed global is checked against an allowlist. Risky modules → `PICKLE_RCE` (HIGH), other unknown globals → `PICKLE_UNKNOWN_GLOBAL` (MEDIUM). Heuristic, not a proof |
 | ONNX | protobuf field walk; the message must end exactly at EOF |
 | any | real PE (`MZ` + `e_lfanew` → `PE\0\0`) and ELF headers after the data |
 
 Codes reported: `TRAILING_DATA`, `EMBEDDED_PE`, `EMBEDDED_ELF`,
-`SUSPICIOUS_CHAT_TEMPLATE`, `PICKLE_RCE`, `TRUNCATED`, `TENSOR_OFFSET_OOB`,
-`INVALID_FORMAT`, `ZIP_PREPENDED_DATA`, `SUSPICIOUS_METADATA`, and more.
+`SUSPICIOUS_CHAT_TEMPLATE`, `PICKLE_RCE`, `PICKLE_UNKNOWN_GLOBAL`,
+`PICKLE_UNREADABLE`, `PICKLE_TRUNCATED`, `PICKLE_SCAN_INCOMPLETE`,
+`NO_PICKLE`, `TRUNCATED`, `TENSOR_OFFSET_OOB`, `INVALID_FORMAT`,
+`ZIP_PREPENDED_DATA`, `SUSPICIOUS_METADATA`, `UNREADABLE`, and more.
 
 ## What it does not do
 

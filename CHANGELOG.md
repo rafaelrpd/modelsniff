@@ -6,6 +6,36 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Pickle scanning emulates the pickle stack and memo, so `STACK_GLOBAL`
+  resolves the module and name actually used instead of the last two strings
+  pushed. A `MEMOIZE` + `POP` sequence no longer hides `os.system`.
+- Pickle classification uses an allowlist of checkpoint globals instead of a
+  denylist. Executed globals outside it are `PICKLE_RCE` (HIGH) for modules that
+  can run code, `PICKLE_UNKNOWN_GLOBAL` (MEDIUM) otherwise.
+- `PICKLE_TRUNCATED` is reported when the per-pickle size or opcode cap is hit,
+  instead of silently returning a partial result.
+- PyTorch zip scanning covers every pickle entry, found by name or by a
+  two-byte content sniff, instead of the first four `*.pkl` entries. Byte and
+  entry budgets emit `PICKLE_SCAN_INCOMPLETE` when exceeded.
+- Per-entry zip failures (encryption, unsupported compression, CRC) become
+  `PICKLE_UNREADABLE` findings and no longer abort the scan.
+- A single unreadable file no longer aborts an audit: it becomes an `UNREADABLE`
+  (MEDIUM) finding and the remaining files are still scanned.
+- A missing path argument reports `path not found` and exits `3`, while other
+  paths are still scanned.
+- An explicitly named file is always analysed, regardless of extension or
+  `--min-size`. Directory walks additionally sniff unknown extensions for GGUF,
+  ggml, pickle, HDF5 and zips containing a pickle index.
+- SARIF uses an absolute `file://` URI for relative paths instead of raising
+  `ValueError`.
+
+### Added
+
+- Regression suite ported from the external adversarial harness, plus a
+  deterministic 300-case mutation fuzz asserting the scan never aborts.
+
 ## [0.1.0] - 2026-12-02
 
 ### Added
