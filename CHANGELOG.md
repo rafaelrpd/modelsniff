@@ -30,6 +30,11 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   ggml, pickle, HDF5 and zips containing a pickle index.
 - SARIF uses an absolute `file://` URI for relative paths instead of raising
   `ValueError`.
+- ONNX trailing bytes are counted from the last successfully parsed field, so
+  the reported size is never negative; trailing data is `TRAILING_DATA` (MEDIUM)
+  and an embedded executable after it is still HIGH.
+- A malformed ONNX protobuf is reported as `INVALID_FORMAT` (HIGH) instead of
+  being treated as readable.
 
 ### Added
 
