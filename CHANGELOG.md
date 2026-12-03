@@ -6,8 +6,12 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-03
+
 ### Changed
 
+- First GitHub and PyPI release under the name `modelsniff`; install with
+  `pip install modelsniff`.
 - Renamed the project from `modelvet` to `modelsniff`: the PyPI name `modelvet`
   was already taken by another project. The repository now lives at
   https://github.com/rafaelrpd/modelsniff and the command is `modelsniff`.

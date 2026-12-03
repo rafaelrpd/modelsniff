@@ -51,14 +51,17 @@ The same class of problem exists elsewhere:
 Python 3.9+. No runtime dependencies.
 
 ```bash
-# from GitHub (primary method until the PyPI release)
+# from PyPI
+pip install modelsniff
+
+# from GitHub
 pip install git+https://github.com/rafaelrpd/modelsniff.git
 
 # from a checkout
 pip install -e .
 ```
 
-A PyPI release under the name `modelsniff` is coming.
+0.1.1 is the first PyPI release under the name `modelsniff`.
 
 ## Quick start
 
@@ -193,8 +196,7 @@ and more.
 ## Use in CI
 
 ```yaml
-# after the PyPI release this can become: pip install modelsniff
-- run: pip install git+https://github.com/rafaelrpd/modelsniff.git
+- run: pip install modelsniff
 - run: modelsniff audit ./models --min-size 1M --format sarif -o modelsniff.sarif
 - uses: github/codeql-action/upload-sarif@v3
   with:
