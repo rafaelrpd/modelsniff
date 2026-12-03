@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "modelsniff"
-version = "0.1.0"
+version = "0.1.1"
 description = "Sniff AI model files before you load them: real format, appended payloads, malicious pickles and suspicious GGUF chat templates."
 readme = "README.md"
 license = { text = "MIT" }
