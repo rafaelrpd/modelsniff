@@ -171,7 +171,7 @@ accept the licence on the site. A 404 means the repository does not exist.
 | GGUF | full KV + tensor table; `data_start + offset + size` for every tensor; end compared to file size; `tokenizer.chat_template` scanned |
 | ggml legacy | hyper-parameters, mel filters, vocabulary, then every tensor walked until EOF |
 | PyTorch zip | every pickle entry scanned (by name **and** first-bytes sniff, not just `data.pkl`); per-entry encryption/compression errors become findings; byte and entry budgets; zip trailer checked |
-| pickle | `pickletools` disassembly + stack/memo emulation of `GLOBAL`/`STACK_GLOBAL`. Executed globals are tiered: dangerous callables → `PICKLE_RCE` (HIGH), checkpoint ecosystem → clean, known ML libraries → `PICKLE_THIRD_PARTY_GLOBAL` (LOW), unknown → `PICKLE_UNKNOWN_GLOBAL` (MEDIUM). Python 2 aliases are normalised; joblib's interleaved array bytes are skipped exactly. Heuristic, not a proof |
+| pickle | `pickletools` disassembly + stack/memo emulation of `GLOBAL`/`STACK_GLOBAL`. Executed globals are tiered: dangerous callables → `PICKLE_RCE` (HIGH), CapWords checkpoint classes and named reconstructors → clean, known ML libraries → `PICKLE_THIRD_PARTY_GLOBAL` (LOW), unknown or lowercase names under a trusted prefix → `PICKLE_UNKNOWN_GLOBAL` (MEDIUM). Python 2 aliases are normalised; joblib's interleaved array bytes are skipped exactly. Heuristic, not a proof |
 | ONNX | protobuf field walk; the message must end exactly at EOF |
 | any | real PE (`MZ` + `e_lfanew` → `PE\0\0`) and ELF headers after the data |
 

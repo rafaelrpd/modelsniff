@@ -42,13 +42,19 @@ field. Be explicit about what that means:
   inside a library is invisible here.
 - **Four tiers, checked in order.** *Dangerous* wins even inside a trusted
   library: `os`, `subprocess`, `ctypes`-style modules plus a callable blocklist
-  (`load`, `read_pickle`, `system`, `eval`, `getattr`, `open`, `memmap`, ...).
-  *Trusted* is the ecosystem checkpoints come from (numpy, scipy, pandas,
-  sklearn, joblib's array wrapper, torch rebuild helpers, collections,
-  copyreg). *Third party* is known ML code outside that set (numba, xgboost,
-  lightgbm, transformers, PIL, ...), reported as LOW
-  `PICKLE_THIRD_PARTY_GLOBAL`. *Unknown* is everything else, MEDIUM
-  `PICKLE_UNKNOWN_GLOBAL`.
+  (`load`, `read_*`, `save*`, `fetch_*`, `system`, `eval`, `getattr`, `open`,
+  `memmap`, ...). *Trusted* is deliberately narrow: CapWords classes from
+  numpy/scipy/pandas/sklearn/joblib/torch, minus a blocklist of file and worker
+  classes (`NpzFile`, `HDFStore`, `ExcelWriter`, `Memory`, `Parallel`, `Popen`,
+  `Pool`, ...), plus an explicit set of lowercase reconstructors
+  (`_reconstruct`, `_frombuffer`, `_mareconstruct`, `_unpickle*`,
+  `__pyx_unpickle_*`, `_rebuild*`, `_new_*Index`, `new_block`, ...). Every other
+  lowercase name under a trusted prefix is MEDIUM: `numpy.os` is an attribute
+  re-export that pickle resolves with `getattr()`. Modules with an `io`/`npyio`
+  segment are MEDIUM unless the callable reads or writes. *Third party* is known
+  ML code outside that set (numba, xgboost, lightgbm, transformers, PIL, ...),
+  reported as LOW `PICKLE_THIRD_PARTY_GLOBAL`. *Unknown* is everything else,
+  MEDIUM `PICKLE_UNKNOWN_GLOBAL`.
 - **Trust is by module prefix.** `numpy._core.numeric._frombuffer` and
   `numpy.core.numeric._frombuffer` are the same thing across numpy versions, so
   matching is on the prefix, not an exact list. The blocklist is checked first,

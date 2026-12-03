@@ -152,17 +152,50 @@ DANGEROUS_NAMES: Set[str] = {
     "globals", "locals", "vars",
 }
 
-# Prefix matches for the same blocklist (read_csv, read_excel, spawnv, ...).
-DANGEROUS_NAME_PREFIXES = ("read_", "spawn", "download", "f2py")
+# Prefix matches for the same blocklist (read_csv, loadmat, savemat, fetch_*).
+DANGEROUS_NAME_PREFIXES = (
+    "read_", "load", "save", "write", "to_", "spawn", "download", "urlopen",
+    "fetch_", "assert_run", "run_", "exec_", "f2py",
+)
 
 # Names that are suspicious but not proof of execution (memory-mapped writes).
 MEDIUM_NAMES = {"memmap"}
 
 # Path components that mark a module as unsafe on their own.
 DANGEROUS_COMPONENTS = {
-    "testing", "_private", "f2py", "distutils", "ctypeslib", "hub",
-    "bottleneck", "subprocess", "os", "externals",
+    "testing", "_testing", "tests", "test_utils", "_private", "f2py",
+    "distutils", "ctypeslib", "hub", "bottleneck", "subprocess", "os",
+    "externals", "_distributor_init",
 }
+
+# Path components that mean "file I/O" when they appear under a trusted
+# package. Classes there are only MEDIUM unless the callable also looks like a
+# reader/writer (those are caught by DANGEROUS_NAME_PREFIXES first).
+IO_COMPONENTS = {"io", "npyio"}
+
+# Classes that reach the filesystem, spawn workers or write caches. Even under
+# a trusted package these are not safe to construct from an untrusted file.
+TRUSTED_CLASS_BLOCKLIST = {
+    "NpzFile", "memmap", "DataSource", "HDFStore", "ExcelWriter", "ExcelFile",
+    "TextFileReader", "FileIO", "TemporaryDirectory", "TempMemmap", "Popen",
+    "Pool", "Process", "Thread", "Timer", "Parallel", "Memory", "ThreadPool",
+}
+
+TRUSTED_CLASS_BLOCKLIST_PREFIXES = ("SGE",)
+
+# Lowercase or underscore-prefixed reconstructors that legitimate checkpoints
+# use. Everything else lowercase under a trusted prefix is T-C (MEDIUM): a
+# lowercase name there is usually an attribute re-export (`numpy.os`) and
+# pickle will happily getattr() it.
+BENIGN_CALLABLES = {
+    "_frombuffer", "_reconstruct", "_mareconstruct", "scalar", "dtype",
+    "_new_Index", "__bit_generator_ctor", "__generator_ctor",
+    "__randomstate_ctor", "_reconstructor", "_type_reconstructor",
+    "_get_dtype", "_unpickle_block", "new_block", "make_block",
+    "_new_DatetimeIndex", "_new_PeriodIndex", "_nan_object_to_array",
+}
+
+BENIGN_CALLABLE_PREFIXES = ("_unpickle", "__pyx_unpickle", "_rebuild", "_new_")
 
 # Builtins that are pure data constructors. Everything else under builtins is
 # treated as HIGH (map, breakpoint, getattr, eval, open, ...).
@@ -182,7 +215,7 @@ BUILTINS_SAFE.update(
 
 # T-A: where legitimate checkpoints come from. Matched by module prefix.
 TRUSTED_PREFIXES = (
-    "numpy.", "scipy.", "pandas.", "sklearn.", "joblib.numpy_pickle.",
+    "numpy.", "scipy.", "pandas.", "sklearn.", "joblib.",
     "collections.", "datetime.", "decimal.", "fractions.", "copyreg.",
     "copy_reg.", "_codecs.", "torch.",
 )
@@ -364,7 +397,18 @@ def classify(qualname: str) -> Tuple[str, str]:
     if top == "builtins":
         return ("trusted" if name in BUILTINS_SAFE else "dangerous"), normalised
     if any(module == prefix.rstrip(".") or module.startswith(prefix) for prefix in TRUSTED_PREFIXES):
-        return "trusted", normalised
+        # T-A is deliberately narrow. A trusted package can still re-export a
+        # dangerous module (`numpy.os`) or expose file/worker classes, and
+        # pickle resolves those with plain getattr().
+        if name in TRUSTED_CLASS_BLOCKLIST or name.startswith(TRUSTED_CLASS_BLOCKLIST_PREFIXES):
+            return "dangerous", normalised
+        if any(component in IO_COMPONENTS for component in components):
+            return "unknown", normalised
+        if name[:1].isupper():
+            return "trusted", normalised
+        if name in BENIGN_CALLABLES or name.startswith(BENIGN_CALLABLE_PREFIXES):
+            return "trusted", normalised
+        return "unknown", normalised
     if any(module == prefix.rstrip(".") or module.startswith(prefix) for prefix in THIRD_PARTY_PREFIXES):
         return "third_party", normalised
     return "unknown", normalised

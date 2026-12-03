@@ -133,3 +133,71 @@ def test_python2_aliases_are_trusted(tmp_path, module, name):
 def test_python2_alias_does_not_hide_a_dangerous_builtin(tmp_path):
     result = _scan(tmp_path, _call("__builtin__", "eval"))
     assert "PICKLE_RCE" in result.codes
+
+# ---------------------------------------------------------------- narrowed T-A
+
+HIGH_CASES = [
+    ("numpy", "load"),
+    ("numpy", "loadtxt"),
+    ("numpy", "save"),
+    ("pandas", "read_pickle"),
+    ("pandas.io.pickle", "read_pickle"),
+    ("joblib", "load"),
+    ("torch", "load"),
+    ("torch.hub", "load"),
+    ("sklearn.externals.joblib", "load"),
+    ("sklearn.datasets", "fetch_openml"),
+    ("sklearn.datasets", "fetch_20newsgroups"),
+    ("sklearn.utils._testing", "assert_run_python_script_without_output"),
+    ("scipy.io", "loadmat"),
+    ("scipy.io", "savemat"),
+    ("numpy.f2py", "crackfortran"),
+    ("numpy.lib.npyio", "NpzFile"),
+    ("pandas", "HDFStore"),
+    ("pandas", "ExcelWriter"),
+    ("pandas", "ExcelFile"),
+    ("pandas", "TextFileReader"),
+    ("pandas.io.pytables", "HDFStore"),
+    ("joblib", "Memory"),
+    ("joblib", "Parallel"),
+    ("torch.multiprocessing", "Process"),
+    ("joblib.externals.loky", "ProcessPoolExecutor"),
+]
+
+MEDIUM_CASES = [
+    ("numpy", "os"),
+    ("collections", "os"),
+    ("scipy.io", "imsave"),
+    ("scipy.io", "whosmat"),
+    ("pandas.io.formats.style", "Styler"),
+    ("numpy.ma.core", "some_lowercase_helper"),
+    ("pandas.core.indexes.base", "some_lowercase_helper"),
+]
+
+
+@pytest.mark.parametrize("module,name", HIGH_CASES, ids=["%s.%s" % item for item in HIGH_CASES])
+def test_trusted_prefix_blocklist_and_io_are_high(tmp_path, module, name):
+    result = _scan(tmp_path, _call(module, name))
+    assert result.severity == Severity.HIGH
+    assert "PICKLE_RCE" in result.codes
+
+
+@pytest.mark.parametrize(
+    "module,name", MEDIUM_CASES, ids=["%s.%s" % item for item in MEDIUM_CASES]
+)
+def test_lowercase_under_trusted_prefix_is_medium(tmp_path, module, name):
+    result = _scan(tmp_path, _call(module, name))
+    assert result.severity == Severity.MEDIUM
+    assert "PICKLE_UNKNOWN_GLOBAL" in result.codes
+    assert "PICKLE_RCE" not in result.codes
+
+
+def test_explicitly_allowlisted_lowercase_name_stays_clean(tmp_path):
+    for module, name in (
+        ("numpy", "ndarray"),
+        ("numpy", "dtype"),
+        ("collections", "defaultdict"),
+        ("torch", "device"),
+    ):
+        result = _scan(tmp_path, _call(module, name), name="case.pkl")
+        assert result.findings == [], (module, name, [f.code for f in result.findings])

@@ -48,6 +48,11 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   interleaved in the pickle stream are skipped using the declared shape/dtype,
   and object arrays are scanned as nested pickles. Undeterminable segments are
   `PICKLE_UNREADABLE` (MEDIUM).
+- The trusted prefix tier no longer auto-trusts every global. Only CapWords
+  classes (minus a file/worker blocklist such as `NpzFile`, `HDFStore`,
+  `Memory`, `Parallel`, `Popen`) and an explicit set of lowercase reconstructors
+  are clean; `numpy.os`, `scipy.io.loadmat`, `scipy.io.savemat`,
+  `sklearn.datasets.fetch_openml` and `sklearn.utils._testing.*` are reported.
 
 ### Added
 
