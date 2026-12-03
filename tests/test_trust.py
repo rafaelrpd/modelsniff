@@ -6,7 +6,7 @@ from urllib.error import HTTPError
 
 import pytest
 
-from modelvet import trust
+from modelsniff import trust
 
 NOW = datetime.now(timezone.utc)
 

@@ -6,6 +6,12 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Renamed the project from `modelvet` to `modelsniff`: the PyPI name `modelvet`
+  was already taken by another project. The repository now lives at
+  https://github.com/rafaelrpd/modelsniff and the command is `modelsniff`.
+
 ### Fixed
 
 - Pickle scanning emulates the pickle stack and memo, so `STACK_GLOBAL`
@@ -35,7 +41,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and an embedded executable after it is still HIGH.
 - A malformed ONNX protobuf is reported as `INVALID_FORMAT` (HIGH) instead of
   being treated as readable.
-- `modelvet trust` reports HTTP 404 as "repository not found" and HTTP 401/403
+- `modelsniff trust` reports HTTP 404 as "repository not found" and HTTP 401/403
   as "gated or private", instead of blaming the licence for a missing repo.
 - Pickle classification is tiered instead of one blunt allowlist: dangerous
   callables (`load`, `read_pickle`, `system`, `eval`, ...) are HIGH even inside
@@ -61,7 +67,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   unknown `.bin`/`.dat`). Chunks are 4 MiB with a 4 KiB overlap, so a header on
   a chunk boundary is still found. Mach-O validation rejects Java class files
   that share the `0xCAFEBABE` magic.
-- `modelvet audit --max-scan SIZE` bounds that scan; files above the limit have
+- `modelsniff audit --max-scan SIZE` bounds that scan; files above the limit have
   their first and last halves inspected and the skipped middle reported as
   `SCAN_TRUNCATED` (MEDIUM) instead of being silently ignored.
 - Regression suite ported from the external adversarial harness, plus a
@@ -71,14 +77,14 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- `modelvet audit`: format detection from magic bytes and structural
+- `modelsniff audit`: format detection from magic bytes and structural
   verification for safetensors, GGUF, legacy ggml, PyTorch zip and pickle.
 - End-of-data checks: appended bytes and embedded PE/ELF executables after the
   last tensor.
 - GGUF `tokenizer.chat_template` scanning for command-like text.
 - Pickle disassembly without execution, covering protocol 0–5, including
   `STACK_GLOBAL` (protocol 4+) and the Windows `nt system` spelling.
-- `modelvet trust`: Hugging Face publisher reputation and SHA-256 verification
+- `modelsniff trust`: Hugging Face publisher reputation and SHA-256 verification
   against the published LFS object.
 - Output as text, JSON and SARIF 2.1.0.
 - Test suite with synthetic attack samples; no real payloads.

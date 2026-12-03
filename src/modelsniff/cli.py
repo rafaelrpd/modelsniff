@@ -39,10 +39,10 @@ def parse_size(text: str) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="modelvet",
+        prog="modelsniff",
         description="Inspect AI model files before you load them.",
     )
-    parser.add_argument("--version", action="version", version="modelvet %s" % __version__)
+    parser.add_argument("--version", action="version", version="modelsniff %s" % __version__)
     sub = parser.add_subparsers(dest="command")
 
     audit = sub.add_parser(

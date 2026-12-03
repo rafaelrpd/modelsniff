@@ -3,13 +3,13 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "modelvet"
+name = "modelsniff"
 version = "0.1.0"
-description = "Vet AI model files before you load them: real format, appended payloads, malicious pickles and suspicious GGUF chat templates."
+description = "Sniff AI model files before you load them: real format, appended payloads, malicious pickles and suspicious GGUF chat templates."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.9"
-authors = [{ name = "modelvet contributors" }]
+authors = [{ name = "modelsniff contributors" }]
 keywords = ["security", "supply-chain", "safetensors", "gguf", "llm", "malware", "pickle"]
 classifiers = [
   "Development Status :: 4 - Beta",
@@ -31,15 +31,15 @@ dependencies = []
 dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.urls]
-Homepage = "https://github.com/rafaelrpd/modelvet"
-Issues = "https://github.com/rafaelrpd/modelvet/issues"
-Changelog = "https://github.com/rafaelrpd/modelvet/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/rafaelrpd/modelsniff"
+Issues = "https://github.com/rafaelrpd/modelsniff/issues"
+Changelog = "https://github.com/rafaelrpd/modelsniff/blob/main/CHANGELOG.md"
 
 [project.scripts]
-modelvet = "modelvet.cli:main"
+modelsniff = "modelsniff.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/modelvet"]
+packages = ["src/modelsniff"]
 
 [tool.ruff]
 line-length = 100

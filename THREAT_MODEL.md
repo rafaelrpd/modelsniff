@@ -1,6 +1,6 @@
 # Threat model
 
-What `modelvet` assumes, what it checks, and where it stops.
+What `modelsniff` assumes, what it checks, and where it stops.
 
 ## Adversary
 
@@ -80,7 +80,7 @@ field. Be explicit about what that means:
 
 ## Trust boundary
 
-`modelvet` treats the file as **data only**. The design invariant is that no
+`modelsniff` treats the file as **data only**. The design invariant is that no
 analyzer path reaches `pickle.load`, `exec`, `eval`, `importlib`, or a subprocess
 with attacker-controlled input. Tests assert that a pickled `open()` payload is
 reported without the target file being created.

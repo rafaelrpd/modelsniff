@@ -8,8 +8,8 @@ unreadable declaration must never look clean.
 
 from __future__ import annotations
 
-from modelvet.core import Severity
-from modelvet.detect import analyze_file
+from modelsniff.core import Severity
+from modelsniff.detect import analyze_file
 
 DANGEROUS = b"cos\nsystem\n" + b"X\x02\x00\x00\x00id" + b"\x85R."
 

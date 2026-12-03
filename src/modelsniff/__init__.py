@@ -1,4 +1,4 @@
-"""modelvet - vet AI model files before you load them."""
+"""modelsniff - sniff AI model files before you load them."""
 
 __version__ = "0.1.0"
 

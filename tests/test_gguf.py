@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from samples import make_gguf, pe_stub
 
-from modelvet.core import Severity
-from modelvet.detect import analyze_file
+from modelsniff.core import Severity
+from modelsniff.detect import analyze_file
 
 CLEAN_META = {"general.architecture": "llama", "general.name": "tiny"}
 CLEAN_TENSOR = [("token_embd.weight", [4], 0)]

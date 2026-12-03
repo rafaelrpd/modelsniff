@@ -107,7 +107,7 @@ def parse_repo(target: str) -> str:
 
 
 def _get(url: str, token: Optional[str] = None, timeout: int = 20) -> Any:
-    headers = {"User-Agent": "modelvet/0.1 (+https://github.com/rafaelrpd/modelvet)"}
+    headers = {"User-Agent": "modelsniff/0.1 (+https://github.com/rafaelrpd/modelsniff)"}
     token = token or os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")
     if token:
         headers["Authorization"] = "Bearer " + token

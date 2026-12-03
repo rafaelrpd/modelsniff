@@ -22,8 +22,8 @@ from samples import (
     set_first_entry_flags,
 )
 
-from modelvet.cli import main
-from modelvet.scan import scan
+from modelsniff.cli import main
+from modelsniff.scan import scan
 
 Q = ("--min-size", "0", "-q", "--no-table")
 

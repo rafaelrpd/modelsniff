@@ -5,11 +5,11 @@ import importlib
 import pytest
 from samples import make_gguf, make_safetensors, pe_stub, pickle_rce
 
-from modelvet.cli import main
-from modelvet.core import Severity
-from modelvet.scan import scan
+from modelsniff.cli import main
+from modelsniff.core import Severity
+from modelsniff.scan import scan
 
-scan_module = importlib.import_module("modelvet.scan")
+scan_module = importlib.import_module("modelsniff.scan")
 
 
 def _broken_zip(path):
