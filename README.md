@@ -193,7 +193,8 @@ and more.
 ## Use in CI
 
 ```yaml
-- run: pip install modelsniff
+# after the PyPI release this can become: pip install modelsniff
+- run: pip install git+https://github.com/rafaelrpd/modelsniff.git
 - run: modelsniff audit ./models --min-size 1M --format sarif -o modelsniff.sarif
 - uses: github/codeql-action/upload-sarif@v3
   with:
