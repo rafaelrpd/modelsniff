@@ -98,6 +98,17 @@ def _analyze_pickle(path: Path, size: int) -> Result:
             Severity.MEDIUM,
             "pickle calls non-allowlisted global(s): %s" % ", ".join(scan.unknown[:4]),
         )
+    if scan.third_party:
+        r.meta.setdefault("third_party_globals", []).extend(scan.third_party[:10])
+        r.add(
+            "PICKLE_THIRD_PARTY_GLOBAL",
+            Severity.LOW,
+            "pickle calls known third-party global(s): %s" % ", ".join(scan.third_party[:4]),
+        )
+    if scan.trusted:
+        r.meta.setdefault("trusted_globals", []).extend(scan.trusted[:20])
+    if scan.skipped_segments:
+        r.meta["skipped_segments"] = scan.skipped_segments[:10]
     if scan.error:
         r.add("PICKLE_UNREADABLE", Severity.MEDIUM, scan.error)
     if scan.truncated:

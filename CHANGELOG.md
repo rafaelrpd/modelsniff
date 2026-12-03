@@ -37,6 +37,17 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   being treated as readable.
 - `modelvet trust` reports HTTP 404 as "repository not found" and HTTP 401/403
   as "gated or private", instead of blaming the licence for a missing repo.
+- Pickle classification is tiered instead of one blunt allowlist: dangerous
+  callables (`load`, `read_pickle`, `system`, `eval`, ...) are HIGH even inside
+  a trusted library; checkpoint libraries are clean; known ML libraries are
+  LOW `PICKLE_THIRD_PARTY_GLOBAL`; unknown globals stay MEDIUM.
+- Python 2 global names (`__builtin__.xrange`, `copy_reg._reconstructor`,
+  `exceptions.OSError`) are normalised through a static copy of CPython's
+  `pickle._compat_pickle` table.
+- joblib files are parsed correctly: the alignment header and raw NumPy bytes
+  interleaved in the pickle stream are skipped using the declared shape/dtype,
+  and object arrays are scanned as nested pickles. Undeterminable segments are
+  `PICKLE_UNREADABLE` (MEDIUM).
 
 ### Added
 

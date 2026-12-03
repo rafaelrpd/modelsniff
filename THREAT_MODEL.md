@@ -21,7 +21,7 @@ permissions, or the network between you and `huggingface.co`.
 |---|---|---|---|
 | 1 | Executable appended after the last tensor (GGUF / ggml / safetensors) | yes | data end computed from the tensor table, compared with file size; PE/ELF validated by header |
 | 2 | Hidden instructions in `tokenizer.chat_template` | yes, heuristically | regex over command-like text (`curl`, `powershell`, `base64 -d`, `os.system`, `/dev/tcp`, …) |
-| 3 | Code execution via pickle (`.pt`, `.pth`, `.ckpt`, `.pkl`, `.bin`) | partially, heuristically | `pickletools` disassembly plus a stack/memo emulation that resolves the module and name each executing opcode really calls; an allowlist decides what a checkpoint is expected to use, everything else is reported |
+| 3 | Code execution via pickle (`.pt`, `.pth`, `.ckpt`, `.pkl`, `.bin`) | partially, heuristically | `pickletools` disassembly plus a stack/memo emulation that resolves the module and name each executing opcode really calls; a tiered classifier decides whether the global is dangerous, expected from a checkpoint library, known third-party ML code, or unknown |
 | 4 | Polyglot zip / torch archive | yes | every entry scanned by name and by content sniff, prepended bytes, EOCD position, trailing bytes, PE scan after the trailer |
 | 5 | Bytes appended to an ONNX protobuf | yes | top-level protobuf walk must end exactly at EOF |
 | 6 | Malicious repository that looks official | partially | publisher allowlist, account/repo age, downloads, weight formats |
@@ -40,28 +40,37 @@ field. Be explicit about what that means:
 - **Static only.** The file is disassembled with `pickletools`; nothing is
   unpickled, imported or called. A payload that only misbehaves at load time
   inside a library is invisible here.
-- **Allowlist, not proof.** A small set of globals is considered normal for
-  checkpoints: `collections.*`, `torch._utils._rebuild_*`, torch storages and
-  dtypes, `torch.Size`/`device`, `numpy.*_reconstruct`/`ndarray`/`dtype`,
-  `scipy.sparse.*`, `copyreg._reconstructor`, `_codecs.encode`, basic builtins.
-  Those are trusted **by name**. If one of them had a dangerous overload the
-  scanner would not notice.
-- **Anything else is reported.** A global that is actually executed and is not
-  allowlisted becomes `PICKLE_RCE` (HIGH) when its module can run commands or
-  touch the system (`os`, `subprocess`, `builtins` minus allowlisted names,
-  `ctypes`, `pathlib`, `tarfile`, `zipfile`, `operator`, `asyncio`, …) and
-  `PICKLE_UNKNOWN_GLOBAL` (MEDIUM) otherwise. An unresolvable `STACK_GLOBAL` is
-  treated as unknown, never as clean.
-- **The emulation is best effort.** It tracks strings, integers, containers,
-  the memo and globals. It is not a full pickle interpreter; a deliberately
-  desynchronised stack can produce a false negative, and unusual legitimate
-  pickles can produce a false positive.
-- **Budgets.** 200 MB per pickle, 512 MiB and 100 000 entries per zip. Hitting
-  a budget emits `PICKLE_TRUNCATED` or `PICKLE_SCAN_INCOMPLETE`; those are
-  never reported as clean.
-- **Data-only pickles are not judged.** A pickle that never executes a global
-  (plain dicts, lists, numbers) cannot be classified as dangerous by this
-  method, and is not.
+- **Four tiers, checked in order.** *Dangerous* wins even inside a trusted
+  library: `os`, `subprocess`, `ctypes`-style modules plus a callable blocklist
+  (`load`, `read_pickle`, `system`, `eval`, `getattr`, `open`, `memmap`, ...).
+  *Trusted* is the ecosystem checkpoints come from (numpy, scipy, pandas,
+  sklearn, joblib's array wrapper, torch rebuild helpers, collections,
+  copyreg). *Third party* is known ML code outside that set (numba, xgboost,
+  lightgbm, transformers, PIL, ...), reported as LOW
+  `PICKLE_THIRD_PARTY_GLOBAL`. *Unknown* is everything else, MEDIUM
+  `PICKLE_UNKNOWN_GLOBAL`.
+- **Trust is by module prefix.** `numpy._core.numeric._frombuffer` and
+  `numpy.core.numeric._frombuffer` are the same thing across numpy versions, so
+  matching is on the prefix, not an exact list. The blocklist is checked first,
+  so `numpy.load` is still HIGH.
+- **Python 2 aliases are normalised.** Protocol 0-2 pickles store
+  `__builtin__.xrange`, `copy_reg._reconstructor` or `exceptions.OSError`. A
+  static copy of CPython's `pickle._compat_pickle` maps them before
+  classification; nothing is imported from the scanned file.
+- **joblib's interleaved arrays are skipped exactly.** joblib writes a one-byte
+  padding length, that many `0xFF` bytes, then `shape * dtype.itemsize` raw
+  bytes inside the pickle stream. The VM derives the length from the declared
+  shape/dtype and alignment, skips it, and keeps scanning. Object arrays are
+  written as a nested pickle, which is scanned recursively. If the length cannot
+  be determined or exceeds the file, the result is `PICKLE_UNREADABLE` (MEDIUM),
+  never clean.
+- **Budgets.** 200 MB per pickle (256 MB after decompression for compressed
+  joblib payloads). Hitting a budget emits `PICKLE_TRUNCATED`; it is never
+  reported as clean.
+- **Residual risk.** The emulation is best effort and is not a full pickle
+  interpreter. A deliberately desynchronised stack can produce a false negative;
+  unusual legitimate pickles can produce a false positive. Trusted callables are
+  trusted by name, not audited.
 
 ## Trust boundary
 
