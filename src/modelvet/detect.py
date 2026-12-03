@@ -10,7 +10,7 @@ from .core import ModelParseError, Result, Severity
 from .formats import ggml, gguf, onnx, safetensors, torchzip
 from .formats.other import analyze as analyze_other
 from .formats.other import by_magic
-from .formats.pickle_scan import scan_bytes
+from .formats.pickle_scan import MAX_PICKLE_BYTES, scan_bytes
 
 __all__ = ["analyze_file", "sniff"]
 
@@ -82,13 +82,26 @@ def analyze_file(path: Path) -> Result:
 def _analyze_pickle(path: Path, size: int) -> Result:
     r = Result(path, size, "pickle")
     with open(path, "rb") as f:
-        data = f.read(min(size, 200 * 1024 * 1024))
+        data = f.read(min(size, MAX_PICKLE_BYTES))
     scan = scan_bytes(data)
     if scan.dangerous:
         r.meta["globals"] = scan.dangerous[:10]
         r.add("PICKLE_RCE", Severity.HIGH, "pickle calls %s when loaded" % ", ".join(scan.dangerous[:4]))
-    elif scan.error:
+    if scan.unknown:
+        r.meta.setdefault("unknown_globals", []).extend(scan.unknown[:10])
+        r.add(
+            "PICKLE_UNKNOWN_GLOBAL",
+            Severity.MEDIUM,
+            "pickle calls non-allowlisted global(s): %s" % ", ".join(scan.unknown[:4]),
+        )
+    if scan.error:
         r.add("PICKLE_UNREADABLE", Severity.MEDIUM, scan.error)
+    if scan.truncated:
+        r.add(
+            "PICKLE_TRUNCATED",
+            Severity.MEDIUM,
+            "pickle exceeds the inspection limit; the scan may be incomplete",
+        )
     if scan.globals:
-        r.meta["globals"] = sorted(set(scan.globals))[:20]
+        r.meta.setdefault("referenced_globals", sorted(set(scan.globals))[:20])
     return r

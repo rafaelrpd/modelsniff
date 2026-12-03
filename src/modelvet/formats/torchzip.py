@@ -44,8 +44,23 @@ def analyze(path: Path, size: int) -> Result:
                         "%s calls %s when loaded"
                         % (info.filename, ", ".join(scan.dangerous[:4])),
                     )
-                elif scan.error:
+                if scan.unknown:
+                    r.meta.setdefault("unknown_globals", []).extend(scan.unknown[:10])
+                    r.add(
+                        "PICKLE_UNKNOWN_GLOBAL",
+                        Severity.MEDIUM,
+                        "%s calls non-allowlisted global(s): %s"
+                        % (info.filename, ", ".join(scan.unknown[:4])),
+                    )
+                if scan.error:
                     r.add("PICKLE_UNREADABLE", Severity.MEDIUM, "%s: %s" % (info.filename, scan.error))
+                if scan.truncated:
+                    r.add(
+                        "PICKLE_TRUNCATED",
+                        Severity.MEDIUM,
+                        "%s exceeds the inspection limit; the scan may be incomplete"
+                        % info.filename,
+                    )
 
             if infos:
                 first = min(i.header_offset for i in infos)
