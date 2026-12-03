@@ -35,6 +35,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and an embedded executable after it is still HIGH.
 - A malformed ONNX protobuf is reported as `INVALID_FORMAT` (HIGH) instead of
   being treated as readable.
+- `modelvet trust` reports HTTP 404 as "repository not found" and HTTP 401/403
+  as "gated or private", instead of blaming the licence for a missing repo.
 
 ### Added
 
