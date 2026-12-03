@@ -112,3 +112,40 @@ def make_torch_zip(path: Path, pickle_bytes: bytes, extra_trailing: bytes = b"")
         with open(path, "ab") as f:
             f.write(extra_trailing)
     return path
+
+
+def make_zip(path: Path, entries: Dict[str, bytes], extra_trailing: bytes = b"") -> Path:
+    with zipfile.ZipFile(path, "w") as zf:
+        for name, data in entries.items():
+            zf.writestr(name, data)
+    if extra_trailing:
+        with open(path, "ab") as f:
+            f.write(extra_trailing)
+    return path
+
+
+def _patch_single_entry(path: Path, local_offset: int, value: bytes, central_offset: int) -> Path:
+    data = bytearray(path.read_bytes())
+    data[local_offset : local_offset + len(value)] = value
+    index = data.rfind(b"PK\x01\x02")
+    if index >= 0:
+        data[index + central_offset : index + central_offset + len(value)] = value
+    path.write_bytes(bytes(data))
+    return path
+
+
+def set_first_entry_flags(path: Path, bit: int = 0x40) -> Path:
+    """Set a general-purpose flag (0x40 = strong encryption) on a single-entry zip."""
+    data = bytearray(path.read_bytes())
+    data[6] |= bit
+    index = data.rfind(b"PK\x01\x02")
+    if index >= 0:
+        data[index + 8] |= bit
+    path.write_bytes(bytes(data))
+    return path
+
+
+def set_first_entry_compression(path: Path, method: int = 99) -> Path:
+    """Rewrite the compression method of a single-entry zip to an unsupported one."""
+    return _patch_single_entry(path, 8, struct.pack("<H", method), 10)
+
