@@ -5,7 +5,8 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from typing import List, Optional, Sequence
+from pathlib import Path
+from typing import Callable, List, Optional, Sequence
 
 from . import __version__
 from .core import Severity
@@ -18,6 +19,7 @@ __all__ = ["main", "build_parser", "parse_size"]
 EXIT_OK = 0
 EXIT_WARN = 1
 EXIT_FAIL = 2
+EXIT_USAGE = 3
 
 
 def parse_size(text: str) -> int:
@@ -62,6 +64,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     audit.add_argument("--follow-links", action="store_true", help="follow symbolic links")
     audit.add_argument(
+        "--max-scan",
+        type=parse_size,
+        default=None,
+        metavar="SIZE",
+        help="scan at most SIZE of each file; larger files get their first and "
+        "last halves (default: whole file)",
+    )
+    audit.add_argument(
         "--format", choices=["text", "json", "sarif"], default="text", help="output format"
     )
     audit.add_argument("-o", "--output", help="write the report to a file")
@@ -95,11 +105,20 @@ def _audit(args, out) -> int:
 
     excludes = system_excludes() | {os.path.abspath(p) for p in args.exclude}
 
-    progress = None
+    progress: Optional[Callable[[Path], None]] = None
     if not args.quiet and args.format == "text" and sys.stderr.isatty():
-        def progress(_path):
+
+        def _progress(_path: Path) -> None:
             sys.stderr.write(".")
             sys.stderr.flush()
+
+        progress = _progress
+
+    missing = []
+
+    def on_missing(raw: str) -> None:
+        missing.append(raw)
+        sys.stderr.write("path not found: %s\n" % raw)
 
     results = list(
         scan(
@@ -108,9 +127,11 @@ def _audit(args, out) -> int:
             excludes=excludes,
             follow_links=args.follow_links,
             on_progress=progress,
+            on_missing=on_missing,
+            max_scan_bytes=args.max_scan,
         )
     )
-    if progress:
+    if progress is not None:
         sys.stderr.write("\n")
 
     if args.format == "json":
@@ -119,6 +140,9 @@ def _audit(args, out) -> int:
         out.write(to_sarif(results) + "\n")
     else:
         render_audit(results, out, table=not args.no_table)
+
+    if missing:
+        return EXIT_USAGE
 
     worst = max((r.severity for r in results), default=Severity.NONE)
     if worst == Severity.HIGH:
@@ -183,11 +207,13 @@ def _trust_exit(report, local: Optional[str]) -> int:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    try:
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:  # pragma: no cover - non-standard streams
-        pass
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except Exception:  # pragma: no cover - non-standard streams
+                pass
 
     parser = build_parser()
     args = parser.parse_args(argv)

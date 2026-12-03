@@ -98,6 +98,7 @@ modelvet hash ./model.safetensors
 | `--min-size SIZE` | ignore files smaller than `SIZE` (`100K`, `10M`, `1G`); default `100K` |
 | `--exclude DIR` | skip a directory (repeatable) |
 | `--follow-links` | follow symlinks (off by default) |
+| `--max-scan SIZE` | scan at most `SIZE` per file; larger files get their first and last halves, and the skipped middle is reported as `SCAN_TRUNCATED` (default: whole file) |
 | `--format text\|json\|sarif` | output format |
 | `-o FILE` | write the report to a file |
 | `--no-table` | print only findings |
@@ -110,6 +111,12 @@ Exit codes:
 | `0` | nothing above LOW |
 | `1` | at least one MEDIUM finding |
 | `2` | at least one HIGH finding |
+| `3` | a path argument did not exist (the other paths were still scanned) |
+
+An **explicitly named file** is always analysed, whatever its extension or
+`--min-size`. Directory walks use the extension list plus a cheap magic-byte
+sniff (GGUF, ggml, pickle protocol header, HDF5, or a zip that contains a pickle
+index).
 
 ### `modelvet trust <author/repo> [--local FILE]`
 
@@ -126,13 +133,35 @@ Score → verdict:
 | `3–4` | HIGH CAUTION | 1 |
 | `>=5` | AVOID | 2 |
 
-Signals: account younger than 30 days (+3), repo younger than 7 days (+2),
-fewer than 100 downloads (+2), unsafe weight formats (+2), no history (+2).
+Signals for **unknown publishers** (in neither allowlist):
+
+| signal | points |
+|---|---|
+| account younger than 30 days | +3 |
+| account younger than 180 days | +2 |
+| fewer than 50 followers **and** fewer than 5 models | +2 |
+
+Signals for **every publisher**:
+
+| signal | points |
+|---|---|
+| repository younger than 7 days | +2 |
+| repository younger than 30 days | +1 |
+| fewer than 100 downloads | +2 |
+| fewer than 1000 downloads | +1 |
+| unsafe weight files present (`.pt`, `.pth`, `.ckpt`, `.pkl`, `.bin`, `.h5`) | +2 |
+| weights exist but none in safetensors/gguf/onnx | +1 |
+
+Age signals are mutually exclusive (the stricter one applies), and so are the
+download signals. A publisher on the official allowlist is capped at `CAUTION`
+unless it ships unsafe weight files. A `known-community` repacker skips the
+account signals and gets everything else.
 
 `--local` compares the file's SHA-256 against the `lfs.oid` published by
 Hugging Face. A mismatch exits `2`.
 
-Gated repositories need `HF_TOKEN` after you accept the licence on the site.
+Gated or private repositories return 401/403 and need `HF_TOKEN` after you
+accept the licence on the site. A 404 means the repository does not exist.
 
 ## What each check proves
 
@@ -141,14 +170,18 @@ Gated repositories need `HF_TOKEN` after you accept the licence on the site.
 | safetensors | header JSON parsed; every `data_offsets` in bounds; `8 + header + max(offset) == filesize` |
 | GGUF | full KV + tensor table; `data_start + offset + size` for every tensor; end compared to file size; `tokenizer.chat_template` scanned |
 | ggml legacy | hyper-parameters, mel filters, vocabulary, then every tensor walked until EOF |
-| PyTorch zip | `data.pkl` disassembled (no unpickling); zip trailer checked; prepended/trailing bytes |
-| pickle | `pickletools` disassembly, `GLOBAL`/`STACK_GLOBAL` + `REDUCE`/`BUILD`/`NEWOBJ` |
+| PyTorch zip | every pickle entry scanned (by name **and** first-bytes sniff, not just `data.pkl`); per-entry encryption/compression errors become findings; byte and entry budgets; zip trailer checked |
+| pickle | `pickletools` disassembly + stack/memo emulation of `GLOBAL`/`STACK_GLOBAL`. Executed globals are tiered: dangerous callables → `PICKLE_RCE` (HIGH), CapWords checkpoint classes and named reconstructors → clean, known ML libraries → `PICKLE_THIRD_PARTY_GLOBAL` (LOW), unknown or lowercase names under a trusted prefix → `PICKLE_UNKNOWN_GLOBAL` (MEDIUM). Python 2 aliases are normalised; joblib's interleaved array bytes are skipped exactly. Heuristic, not a proof |
 | ONNX | protobuf field walk; the message must end exactly at EOF |
 | any | real PE (`MZ` + `e_lfanew` → `PE\0\0`) and ELF headers after the data |
 
 Codes reported: `TRAILING_DATA`, `EMBEDDED_PE`, `EMBEDDED_ELF`,
-`SUSPICIOUS_CHAT_TEMPLATE`, `PICKLE_RCE`, `TRUNCATED`, `TENSOR_OFFSET_OOB`,
-`INVALID_FORMAT`, `ZIP_PREPENDED_DATA`, `SUSPICIOUS_METADATA`, and more.
+`SUSPICIOUS_CHAT_TEMPLATE`, `PICKLE_RCE`, `PICKLE_UNKNOWN_GLOBAL`,
+`PICKLE_UNREADABLE`, `PICKLE_TRUNCATED`, `PICKLE_SCAN_INCOMPLETE`,
+`NO_PICKLE`, `TRUNCATED`, `TENSOR_OFFSET_OOB`, `INVALID_FORMAT`,
+`ZIP_PREPENDED_DATA`, `SUSPICIOUS_METADATA`, `EMBEDDED_MACHO`,
+`EMBEDDED_SCRIPT`, `SCAN_TRUNCATED`, `PICKLE_THIRD_PARTY_GLOBAL`, `UNREADABLE`,
+and more.
 
 ## What it does not do
 

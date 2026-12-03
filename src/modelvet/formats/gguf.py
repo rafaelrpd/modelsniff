@@ -211,9 +211,13 @@ def analyze(path: Path, size: int) -> Result:
 
     scan_from = end_max if end_max else data_start
     for finder, label, code in ((find_pe, "PE", "EMBEDDED_PE"), (find_elf, "ELF", "EMBEDDED_ELF")):
-        hits = finder(path, scan_from, size)
-        if hits:
-            r.add(code, Severity.HIGH, "embedded %s executable at offset %d" % (label, hits[0]))
+        offsets = finder(path, scan_from, size)
+        if offsets:
+            r.add(
+                code,
+                Severity.HIGH,
+                "embedded %s executable at offset %d" % (label, offsets[0]),
+            )
 
     return r
 

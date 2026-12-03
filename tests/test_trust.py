@@ -119,3 +119,31 @@ def test_verify_local_detects_tampering(tmp_path):
 
     _entry, _expected, _actual, matches = trust.verify_local(report, str(local))
     assert not matches
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_gated_or_private_is_permission_error(monkeypatch, status):
+    def deny(url, token=None, timeout=20):
+        raise HTTPError(url, status, "denied", None, None)
+
+    monkeypatch.setattr(trust, "_get", deny)
+    with pytest.raises(PermissionError) as info:
+        trust.check_repo("meta-llama/Llama-3-8B")
+
+    message = str(info.value)
+    assert "gated or private" in message
+    assert "HTTP %d" % status in message
+
+
+def test_missing_repository_is_lookup_error(monkeypatch):
+    def missing(url, token=None, timeout=20):
+        raise HTTPError(url, 404, "not found", None, None)
+
+    monkeypatch.setattr(trust, "_get", missing)
+    with pytest.raises(LookupError) as info:
+        trust.check_repo("nobody/does-not-exist")
+
+    message = str(info.value)
+    assert "not found" in message
+    assert "gated" not in message
+    assert "404" in message

@@ -133,11 +133,16 @@ def check_repo(repo: str, token: Optional[str] = None, timeout: int = 20) -> Tru
     try:
         model = _get(f"{API}/models/{repo}?blobs=true", token, timeout)
     except HTTPError as exc:
-        if exc.code == 401:
+        if exc.code in (401, 403):
             raise PermissionError(
-                "%s exists but is gated or private; accept the licence and set HF_TOKEN" % repo
+                "%s: gated or private; accept the licence and set HF_TOKEN (HTTP %d)"
+                % (repo, exc.code)
             ) from exc
-        raise LookupError("%s: repository not found (%d)" % (repo, exc.code)) from exc
+        if exc.code == 404:
+            raise LookupError("%s: repository not found (HTTP 404)" % repo) from exc
+        raise LookupError(
+            "%s: unexpected response from Hugging Face (HTTP %d)" % (repo, exc.code)
+        ) from exc
     except URLError as exc:
         raise ConnectionError("cannot reach huggingface.co: %s" % exc.reason) from exc
 

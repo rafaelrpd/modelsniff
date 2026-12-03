@@ -69,3 +69,20 @@ def test_gguf_trailing_is_reported_by_cli(tmpfile, capsys):
     code = main(["audit", str(path), "--min-size", "0", "-q"])
     assert code == 2
     assert "TRAILING_DATA" in capsys.readouterr().out
+
+
+def test_sarif_with_relative_path(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    make_safetensors(tmp_path / "evil.safetensors", extra=pe_stub())
+
+    code = main(["audit", ".", "--min-size", "0", "-q", "--format", "sarif"])
+    document = json.loads(capsys.readouterr().out)
+
+    assert code == 2
+    assert document["version"] == "2.1.0"
+    results = document["runs"][0]["results"]
+    assert results
+    uri = results[0]["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
+    assert uri.startswith("file:")
+    assert "evil.safetensors" in uri
+    assert "EMBEDDED_PE" in {r["ruleId"] for r in results}

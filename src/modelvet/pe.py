@@ -10,14 +10,14 @@ from __future__ import annotations
 import os
 import struct
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 __all__ = ["find_pe", "find_elf"]
 
 _CHUNK = 8 * 1024 * 1024
 
 
-def find_pe(path: Path, start: int = 0, size: int = None, limit: int = 5) -> List[int]:
+def find_pe(path: Path, start: int = 0, size: Optional[int] = None, limit: int = 5) -> List[int]:
     """Return absolute offsets of valid PE headers in ``[start, size)``."""
     if size is None:
         size = os.path.getsize(path)
@@ -55,7 +55,7 @@ def find_pe(path: Path, start: int = 0, size: int = None, limit: int = 5) -> Lis
     return hits
 
 
-def find_elf(path: Path, start: int = 0, size: int = None, limit: int = 5) -> List[int]:
+def find_elf(path: Path, start: int = 0, size: Optional[int] = None, limit: int = 5) -> List[int]:
     """Return absolute offsets of ELF headers in ``[start, size)``."""
     if size is None:
         size = os.path.getsize(path)
