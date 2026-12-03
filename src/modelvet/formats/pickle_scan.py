@@ -305,7 +305,10 @@ def scan_bytes(data: bytes) -> PickleScan:
                 if stack and isinstance(arg, int):
                     memo[arg] = stack[-1]
             elif name in ("GET", "BINGET", "LONG_BINGET"):
-                stack.append(memo.get(arg, _Unknown()))
+                if isinstance(arg, int):
+                    stack.append(memo.get(arg, _Unknown()))
+                else:
+                    stack.append(_Unknown())
             elif name in (
                 "SHORT_BINUNICODE", "BINUNICODE", "BINUNICODE8", "UNICODE",
                 "STRING", "BINSTRING", "SHORT_BINSTRING",

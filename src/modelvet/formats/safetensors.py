@@ -103,9 +103,13 @@ def analyze(path: Path, size: int) -> Result:
         r.add("TRUNCATED", Severity.HIGH, "%s missing" % _human(end - data_len))
 
     for finder, label, code in ((find_pe, "PE", "EMBEDDED_PE"), (find_elf, "ELF", "EMBEDDED_ELF")):
-        hits = finder(path, 8 + n + end, size)
-        if hits:
-            r.add(code, Severity.HIGH, "embedded %s executable at offset %d" % (label, hits[0]))
+        offsets = finder(path, 8 + n + end, size)
+        if offsets:
+            r.add(
+                code,
+                Severity.HIGH,
+                "embedded %s executable at offset %d" % (label, offsets[0]),
+            )
 
     return r
 

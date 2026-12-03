@@ -5,7 +5,8 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from typing import List, Optional, Sequence
+from pathlib import Path
+from typing import Callable, List, Optional, Sequence
 
 from . import __version__
 from .core import Severity
@@ -96,11 +97,14 @@ def _audit(args, out) -> int:
 
     excludes = system_excludes() | {os.path.abspath(p) for p in args.exclude}
 
-    progress = None
+    progress: Optional[Callable[[Path], None]] = None
     if not args.quiet and args.format == "text" and sys.stderr.isatty():
-        def progress(_path):
+
+        def _progress(_path: Path) -> None:
             sys.stderr.write(".")
             sys.stderr.flush()
+
+        progress = _progress
 
     missing = []
 
@@ -118,7 +122,7 @@ def _audit(args, out) -> int:
             on_missing=on_missing,
         )
     )
-    if progress:
+    if progress is not None:
         sys.stderr.write("\n")
 
     if args.format == "json":
@@ -194,11 +198,13 @@ def _trust_exit(report, local: Optional[str]) -> int:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    try:
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:  # pragma: no cover - non-standard streams
-        pass
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except Exception:  # pragma: no cover - non-standard streams
+                pass
 
     parser = build_parser()
     args = parser.parse_args(argv)
