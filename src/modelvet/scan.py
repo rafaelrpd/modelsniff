@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 from typing import Callable, Iterable, Iterator, List, Optional, Sequence, Set
 
-from .core import Result
+from .core import Result, Severity
 from .detect import analyze_file
 
 __all__ = ["MODEL_EXTENSIONS", "scan", "default_roots", "system_excludes"]
@@ -58,9 +58,13 @@ def iter_candidates(
                 continue
             seen.add(key)
             try:
-                if path.stat().st_size < min_size:
-                    continue
+                size = path.stat().st_size
             except OSError:
+                # Let the scan report it as UNREADABLE instead of hiding it.
+                if path.suffix.lower() in MODEL_EXTENSIONS:
+                    yield path
+                continue
+            if size < min_size:
                 continue
             if path.suffix.lower() not in MODEL_EXTENSIONS:
                 continue
@@ -93,4 +97,23 @@ def scan(
     for path in iter_candidates(paths, min_size, excludes, follow_links):
         if on_progress:
             on_progress(path)
-        yield analyze_file(path)
+        try:
+            yield analyze_file(path)
+        except Exception as exc:  # noqa: BLE001 - one bad file must not end the scan
+            yield _unreadable(path, exc)
+
+
+def _unreadable(path: Path, exc: BaseException) -> Result:
+    """Turn any per-file failure into a finding so the scan keeps going."""
+    try:
+        size = path.stat().st_size
+    except OSError:
+        size = 0
+    result = Result(path=path, size=size, format="unknown")
+    detail = str(exc).strip()
+    result.add(
+        "UNREADABLE",
+        Severity.MEDIUM,
+        "could not inspect file: %s%s" % (type(exc).__name__, ": " + detail if detail else ""),
+    )
+    return result
