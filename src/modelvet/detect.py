@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import struct
 from pathlib import Path
+from typing import Optional
 
 from .core import ModelParseError, Result, Severity
 from .formats import ggml, gguf, onnx, safetensors, torchzip
@@ -28,9 +29,12 @@ def sniff(path: Path) -> str:
         return "ggml"
     if len(head) >= 8:
         n = struct.unpack("<Q", head[:8])[0]
-        # A plausible header length is enough to attempt safetensors; the
-        # analyzer validates the JSON. This also catches corrupted files.
-        if 2 < n < safetensors.MAX_HEADER and n + 8 <= size:
+        # A plausible header length is enough to attempt safetensors, but only
+        # when the header actually starts with "{" or the name says so. Without
+        # that, arbitrary binaries whose first 8 bytes happen to be a small
+        # number (a PE starting with "MZ" is one) would be misread.
+        plausible = 2 < n < safetensors.MAX_HEADER and n + 8 <= size
+        if plausible and (head[8:9] == b"{" or path.suffix.lower() == ".safetensors"):
             return "safetensors"
     if head[:4] == b"PK\x03\x04":
         return "zip"
@@ -42,7 +46,7 @@ def sniff(path: Path) -> str:
     return ""
 
 
-def analyze_file(path: Path) -> Result:
+def analyze_file(path: Path, max_scan_bytes: Optional[int] = None) -> Result:
     """Analyse one file. Never executes or imports anything from it."""
     path = Path(path)
     size = os.path.getsize(path)
@@ -64,7 +68,7 @@ def analyze_file(path: Path) -> Result:
     if kind == "pickle":
         return _analyze_pickle(path, size)
     if kind:
-        return analyze_other(path, size, kind)
+        return analyze_other(path, size, kind, max_scan_bytes)
 
     ext = path.suffix.lower()
     if ext == ".onnx":
@@ -76,7 +80,7 @@ def analyze_file(path: Path) -> Result:
             return r
     if ext in (".mlmodel", ".mlpackage"):
         return Result(path, size, "coreml")
-    return analyze_other(path, size, "unknown")
+    return analyze_other(path, size, "unknown", max_scan_bytes)
 
 
 def _analyze_pickle(path: Path, size: int) -> Result:

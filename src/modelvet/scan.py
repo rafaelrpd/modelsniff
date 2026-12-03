@@ -156,12 +156,13 @@ def scan(
     follow_links: bool = False,
     on_progress: Optional[Callable[[Path], None]] = None,
     on_missing: Optional[Callable[[str], None]] = None,
+    max_scan_bytes: Optional[int] = None,
 ) -> Iterator[Result]:
     for path in iter_candidates(paths, min_size, excludes, follow_links, on_missing):
         if on_progress:
             on_progress(path)
         try:
-            yield analyze_file(path)
+            yield analyze_file(path, max_scan_bytes)
         except Exception as exc:  # noqa: BLE001 - one bad file must not end the scan
             yield _unreadable(path, exc)
 

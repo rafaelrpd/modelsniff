@@ -33,7 +33,7 @@ def test_one_bad_file_does_not_abort_scan(tmp_path):
 def test_unexpected_exception_becomes_medium(tmp_path, monkeypatch, error):
     target = make_safetensors(tmp_path / "m.safetensors")
 
-    def boom(_path):
+    def boom(_path, _max_scan=None):
         raise error
 
     monkeypatch.setattr(scan_module, "analyze_file", boom)

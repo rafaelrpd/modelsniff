@@ -98,6 +98,7 @@ modelvet hash ./model.safetensors
 | `--min-size SIZE` | ignore files smaller than `SIZE` (`100K`, `10M`, `1G`); default `100K` |
 | `--exclude DIR` | skip a directory (repeatable) |
 | `--follow-links` | follow symlinks (off by default) |
+| `--max-scan SIZE` | scan at most `SIZE` per file; larger files get their first and last halves, and the skipped middle is reported as `SCAN_TRUNCATED` (default: whole file) |
 | `--format text\|json\|sarif` | output format |
 | `-o FILE` | write the report to a file |
 | `--no-table` | print only findings |
@@ -178,7 +179,8 @@ Codes reported: `TRAILING_DATA`, `EMBEDDED_PE`, `EMBEDDED_ELF`,
 `SUSPICIOUS_CHAT_TEMPLATE`, `PICKLE_RCE`, `PICKLE_UNKNOWN_GLOBAL`,
 `PICKLE_UNREADABLE`, `PICKLE_TRUNCATED`, `PICKLE_SCAN_INCOMPLETE`,
 `NO_PICKLE`, `TRUNCATED`, `TENSOR_OFFSET_OOB`, `INVALID_FORMAT`,
-`ZIP_PREPENDED_DATA`, `SUSPICIOUS_METADATA`, `UNREADABLE`, and more.
+`ZIP_PREPENDED_DATA`, `SUSPICIOUS_METADATA`, `EMBEDDED_MACHO`,
+`EMBEDDED_SCRIPT`, `SCAN_TRUNCATED`, `UNREADABLE`, and more.
 
 ## What it does not do
 

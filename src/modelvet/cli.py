@@ -64,6 +64,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     audit.add_argument("--follow-links", action="store_true", help="follow symbolic links")
     audit.add_argument(
+        "--max-scan",
+        type=parse_size,
+        default=None,
+        metavar="SIZE",
+        help="scan at most SIZE of each file; larger files get their first and "
+        "last halves (default: whole file)",
+    )
+    audit.add_argument(
         "--format", choices=["text", "json", "sarif"], default="text", help="output format"
     )
     audit.add_argument("-o", "--output", help="write the report to a file")
@@ -120,6 +128,7 @@ def _audit(args, out) -> int:
             follow_links=args.follow_links,
             on_progress=progress,
             on_missing=on_missing,
+            max_scan_bytes=args.max_scan,
         )
     )
     if progress is not None:

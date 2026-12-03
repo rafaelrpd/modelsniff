@@ -40,6 +40,14 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Whole-file streaming scan for embedded PE, ELF, Mach-O and shebang scripts in
+  formats that are not deeply parsed (HDF5, TFLite, NumPy, SQLite, CoreML,
+  unknown `.bin`/`.dat`). Chunks are 4 MiB with a 4 KiB overlap, so a header on
+  a chunk boundary is still found. Mach-O validation rejects Java class files
+  that share the `0xCAFEBABE` magic.
+- `modelvet audit --max-scan SIZE` bounds that scan; files above the limit have
+  their first and last halves inspected and the skipped middle reported as
+  `SCAN_TRUNCATED` (MEDIUM) instead of being silently ignored.
 - Regression suite ported from the external adversarial harness, plus a
   deterministic 300-case mutation fuzz asserting the scan never aborts.
 
