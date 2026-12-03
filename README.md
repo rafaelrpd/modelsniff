@@ -110,6 +110,12 @@ Exit codes:
 | `0` | nothing above LOW |
 | `1` | at least one MEDIUM finding |
 | `2` | at least one HIGH finding |
+| `3` | a path argument did not exist (the other paths were still scanned) |
+
+An **explicitly named file** is always analysed, whatever its extension or
+`--min-size`. Directory walks use the extension list plus a cheap magic-byte
+sniff (GGUF, ggml, pickle protocol header, HDF5, or a zip that contains a pickle
+index).
 
 ### `modelvet trust <author/repo> [--local FILE]`
 

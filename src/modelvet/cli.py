@@ -18,6 +18,7 @@ __all__ = ["main", "build_parser", "parse_size"]
 EXIT_OK = 0
 EXIT_WARN = 1
 EXIT_FAIL = 2
+EXIT_USAGE = 3
 
 
 def parse_size(text: str) -> int:
@@ -101,6 +102,12 @@ def _audit(args, out) -> int:
             sys.stderr.write(".")
             sys.stderr.flush()
 
+    missing = []
+
+    def on_missing(raw: str) -> None:
+        missing.append(raw)
+        sys.stderr.write("path not found: %s\n" % raw)
+
     results = list(
         scan(
             paths,
@@ -108,6 +115,7 @@ def _audit(args, out) -> int:
             excludes=excludes,
             follow_links=args.follow_links,
             on_progress=progress,
+            on_missing=on_missing,
         )
     )
     if progress:
@@ -119,6 +127,9 @@ def _audit(args, out) -> int:
         out.write(to_sarif(results) + "\n")
     else:
         render_audit(results, out, table=not args.no_table)
+
+    if missing:
+        return EXIT_USAGE
 
     worst = max((r.severity for r in results), default=Severity.NONE)
     if worst == Severity.HIGH:

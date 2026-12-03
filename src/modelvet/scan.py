@@ -3,19 +3,31 @@
 from __future__ import annotations
 
 import os
+import zipfile
 from pathlib import Path
-from typing import Callable, Iterable, Iterator, List, Optional, Sequence, Set
+from typing import Callable, Iterator, List, Optional, Sequence, Set
 
 from .core import Result, Severity
 from .detect import analyze_file
 
-__all__ = ["MODEL_EXTENSIONS", "scan", "default_roots", "system_excludes"]
+__all__ = [
+    "MODEL_EXTENSIONS",
+    "scan",
+    "default_roots",
+    "system_excludes",
+    "iter_candidates",
+]
 
 MODEL_EXTENSIONS: Set[str] = {
     ".gguf", ".ggml", ".safetensors", ".ckpt", ".pt", ".pth", ".bin", ".onnx",
     ".pkl", ".pickle", ".joblib", ".h5", ".hdf5", ".tflite", ".mlmodel",
     ".npz", ".npy", ".msgpack", ".pdparams", ".engine", ".litertlm", ".sft",
 }
+
+_GGML_MAGICS = (b"lmgg", b"fmgg", b"nmgg", b"gmgg")
+_PICKLE_HEADERS = (b"\x80\x02", b"\x80\x03", b"\x80\x04", b"\x80\x05")
+_HDF5_MAGIC = b"\x89HDF\r\n\x1a\n"
+_ZIP_MAGIC = b"PK\x03\x04"
 
 
 def default_roots() -> List[str]:
@@ -43,16 +55,25 @@ def iter_candidates(
     min_size: int = 0,
     excludes: Optional[Set[str]] = None,
     follow_links: bool = False,
+    on_missing: Optional[Callable[[str], None]] = None,
 ) -> Iterator[Path]:
     excludes = excludes or set()
     seen: Set[str] = set()
     for raw in paths:
         root = Path(raw)
         if root.is_file():
-            candidates: Iterable[Path] = [root]
-        else:
-            candidates = _walk(root, excludes, follow_links)
-        for path in candidates:
+            # An explicitly named file is always analysed: no extension or
+            # size filter applies to what the user asked for by name.
+            key = os.path.normcase(os.path.abspath(root))
+            if key not in seen:
+                seen.add(key)
+                yield root
+            continue
+        if not root.is_dir():
+            if on_missing:
+                on_missing(str(root))
+            continue
+        for path in _walk(root, excludes, follow_links):
             key = os.path.normcase(os.path.abspath(path))
             if key in seen:
                 continue
@@ -66,9 +87,50 @@ def iter_candidates(
                 continue
             if size < min_size:
                 continue
-            if path.suffix.lower() not in MODEL_EXTENSIONS:
+            if path.suffix.lower() not in MODEL_EXTENSIONS and not sniff_unknown(path, size):
                 continue
             yield path
+
+
+def sniff_unknown(path: Path, size: int) -> bool:
+    """Cheap content check for model formats hidden behind an unknown extension.
+
+    Only unambiguous magics are accepted. The safetensors length heuristic is
+    deliberately excluded: on random files it produces false positives.
+    """
+    if size <= 0:
+        return False
+    try:
+        with open(path, "rb") as handle:
+            head = handle.read(16)
+    except OSError:
+        return False
+    if head[:4] == b"GGUF":
+        return True
+    if head[:4] in _GGML_MAGICS:
+        return True
+    if head[:8] == _HDF5_MAGIC:
+        return True
+    if head[:2] in _PICKLE_HEADERS:
+        return True
+    if head[:4] == _ZIP_MAGIC:
+        return _zip_looks_like_checkpoint(path)
+    return False
+
+
+def _zip_looks_like_checkpoint(path: Path) -> bool:
+    """A zip is interesting only when it carries a pickle index."""
+    try:
+        with zipfile.ZipFile(path) as archive:
+            for name in archive.namelist():
+                lowered = name.lower()
+                if lowered.endswith((".pkl", ".pickle")):
+                    return True
+                if ".pkl." in lowered or ".pickle." in lowered:
+                    return True
+    except Exception:  # noqa: BLE001 - a broken zip is simply not a hit here
+        return False
+    return False
 
 
 def _walk(root: Path, excludes: Set[str], follow_links: bool) -> Iterator[Path]:
@@ -93,8 +155,9 @@ def scan(
     excludes: Optional[Set[str]] = None,
     follow_links: bool = False,
     on_progress: Optional[Callable[[Path], None]] = None,
+    on_missing: Optional[Callable[[str], None]] = None,
 ) -> Iterator[Result]:
-    for path in iter_candidates(paths, min_size, excludes, follow_links):
+    for path in iter_candidates(paths, min_size, excludes, follow_links, on_missing):
         if on_progress:
             on_progress(path)
         try:
