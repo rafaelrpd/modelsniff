@@ -108,7 +108,7 @@ def to_sarif(results: Sequence[Result]) -> str:
                     "locations": [
                         {
                             "physicalLocation": {
-                                "artifactLocation": {"uri": Path(result.path).as_uri()}
+                                "artifactLocation": {"uri": _artifact_uri(result.path)}
                             }
                         }
                     ],
@@ -139,3 +139,14 @@ def _level(severity: Severity) -> str:
     if severity == Severity.MEDIUM:
         return "warning"
     return "note"
+
+
+def _artifact_uri(path) -> str:
+    """Absolute file:// URI, even for a relative path. Never raises."""
+    candidate = Path(path)
+    for attempt in (candidate, Path.cwd() / candidate):
+        try:
+            return attempt.resolve().as_uri()
+        except (OSError, ValueError):
+            continue
+    return "file:///" + str(candidate).replace("\\", "/").lstrip("/")
